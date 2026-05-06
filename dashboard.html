@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agente de Correos IA</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #222; }
+
+  /* HEADER */
+  .header {
+    background: white; border-bottom: 0.5px solid #eee;
+    padding: 12px 24px; display: flex; align-items: center;
+    justify-content: space-between; position: sticky; top: 0; z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .header-left h1 { font-size: 16px; font-weight: 500; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #52c41a; display: inline-block; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .sync-info { font-size: 12px; color: #999; }
+
+  /* BOTONES */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 8px; font-size: 13px;
+    font-weight: 500; cursor: pointer; border: 0.5px solid #ddd;
+    background: white; color: #444; transition: all 0.15s; text-decoration: none;
+  }
+  .btn:hover { background: #f5f5f3; }
+  .btn-primary { background: #0078d4; color: white; border-color: #0078d4; }
+  .btn-primary:hover { background: #006abc; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* LAYOUT */
+  .container { max-width: 1140px; margin: 0 auto; padding: 20px 16px; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 20px; }
+  .main-grid { display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
+
+  /* METRIC CARDS */
+  .metric {
+    background: #f8f8f6; border-radius: 8px; padding: 14px 16px;
+  }
+  .metric-label { font-size: 12px; color: #888; margin-bottom: 6px; }
+  .metric-value { font-size: 26px; font-weight: 500; }
+  .metric-sub { font-size: 11px; color: #aaa; margin-top: 3px; }
+
+  /* CARDS */
+  .card { background: white; border: 0.5px solid #eee; border-radius: 12px; overflow: hidden; }
+  .card-header {
+    padding: 13px 16px; border-bottom: 0.5px solid #eee;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-title { font-size: 14px; font-weight: 500; }
+
+  /* TABS */
+  .tabs { display: flex; border-bottom: 0.5px solid #eee; }
+  .tab {
+    padding: 9px 14px; font-size: 12px; color: #888; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: all 0.15s;
+  }
+  .tab.active { color: #222; border-bottom-color: #222; font-weight: 500; }
+  .tab:hover:not(.active) { color: #444; }
+
+  /* BADGES */
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 20px;
+    font-weight: 500; display: inline-flex; align-items: center; gap: 3px;
+  }
+  .b-red    { background: #FCEBEB; color: #A32D2D; }
+  .b-amber  { background: #FAEEDA; color: #854F0B; }
+  .b-green  { background: #EAF3DE; color: #3B6D11; }
+  .b-blue   { background: #E6F1FB; color: #185FA5; }
+  .b-gray   { background: #F1EFE8; color: #5F5E5A; }
+  .b-teal   { background: #E1F5EE; color: #0F6E56; }
+  .b-purple { background: #EEEDFE; color: #534AB7; }
+
+  /* EMAIL ITEMS */
+  .email-item {
+    padding: 13px 16px; border-bottom: 0.5px solid #f0f0f0;
+    transition: background 0.1s;
+  }
+  .email-item:hover { background: #fafaf8; }
+  .email-item:last-child { border-bottom: none; }
+  .email-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 5px; }
+  .email-from { display: flex; align-items: center; gap: 8px; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 600; flex-shrink: 0;
+  }
+  .name { font-size: 13px; font-weight: 500; }
+  .time { font-size: 11px; color: #bbb; white-space: nowrap; }
+  .subject { font-size: 12px; color: #444; margin-bottom: 3px; font-weight: 500; }
+  .summary { font-size: 12px; color: #777; line-height: 1.55; }
+  .email-footer { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .accion-txt { font-size: 12px; color: #185FA5; margin-top: 4px; }
+
+  /* RIGHT PANEL */
+  .right-col { display: flex; flex-direction: column; gap: 16px; }
+  .action-item {
+    padding: 10px 16px; border-bottom: 0.5px solid #f0f0f0;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .action-item:last-child { border-bottom: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .action-text { font-size: 12px; color: #222; line-height: 1.5; }
+  .action-meta { font-size: 11px; color: #aaa; margin-top: 2px; }
+
+  /* PROSPECTOS */
+  .prospecto-item {
+    padding: 12px 16px; border-bottom: 0.5px solid #f0f0f0;
+  }
+  .prospecto-item:last-child { border-bottom: none; }
+  .prosp-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 3px; }
+  .prosp-name { font-size: 13px; font-weight: 500; }
+  .prosp-empresa { font-size: 12px; color: #888; margin-bottom: 4px; }
+  .prosp-bar { height: 3px; background: #f0f0f0; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  .prosp-fill { height: 100%; border-radius: 2px; }
+
+  /* EMPTY / LOADING */
+  .empty { padding: 32px; text-align: center; color: #bbb; font-size: 13px; }
+  .spinner {
+    width: 20px; height: 20px; border: 2px solid #eee;
+    border-top-color: #0078d4; border-radius: 50%;
+    animation: spin 0.7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: #222; color: white; padding: 10px 16px;
+    border-radius: 8px; font-size: 13px; opacity: 0;
+    transition: opacity 0.3s; pointer-events: none; z-index: 999;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 780px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .main-grid { grid-template-columns: 1fr; }
+    .header-right .sync-info { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <span style="font-size:20px;">📬</span>
+    <h1>Agente de Correos IA</h1>
+    <span class="status-dot" id="statusDot"></span>
+  </div>
+  <div class="header-right">
+    <span class="sync-info" id="syncInfo">Cargando...</span>
+    <button class="btn btn-primary" id="syncBtn" onclick="sincronizar()">
+      ↻ Actualizar
+    </button>
+    <a href="/logout" class="btn">Desconectar</a>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- MÉTRICAS -->
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">Correos analizados</div>
+      <div class="metric-value" id="mTotal">—</div>
+      <div class="metric-sub">en tu bandeja</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Urgentes</div>
+      <div class="metric-value" style="color:#A32D2D" id="mUrgentes">—</div>
+      <div class="metric-sub">atención hoy</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Con acción pendiente</div>
+      <div class="metric-value" style="color:#854F0B" id="mAccion">—</div>
+      <div class="metric-sub">tareas por hacer</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Prospectos activos</div>
+      <div class="metric-value" style="color:#185FA5" id="mProspectos">—</div>
+      <div class="metric-sub">en seguimiento</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- CORREOS -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Correos priorizados por IA</span>
+          <span class="badge b-gray" id="totalBadge">0 correos</span>
+        </div>
+        <div class="tabs">
+          <div class="tab active" onclick="cambiarFiltro('todos', this)">Todos</div>
+          <div class="tab" onclick="cambiarFiltro('urgentes', this)">Urgentes</div>
+          <div class="tab" onclick="cambiarFiltro('prospectos', this)">Prospectos</div>
+          <div class="tab" onclick="cambiarFiltro('accion', this)">Con acción</div>
+        </div>
+        <div id="listaCorreos"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <!-- PANEL DERECHO -->
+    <div class="right-col">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Acciones pendientes</span>
+          <span class="badge b-red" id="accionBadge">0</span>
+        </div>
+        <div id="listaAcciones"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Seguimiento de prospectos</span>
+          <span class="badge b-blue" id="prospBadge">0</span>
+        </div>
+        <div id="listaProspectos"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const AVATARES = [
+  "background:#E6F1FB;color:#185FA5",
+  "background:#E1F5EE;color:#0F6E56",
+  "background:#EEEDFE;color:#534AB7",
+  "background:#FAECE7;color:#993C1D",
+  "background:#FAEEDA;color:#854F0B",
+];
+
+function iniciales(nombre) {
+  return (nombre || "?").trim().split(/\s+/).slice(0,2).map(p=>p[0]||"").join("").toUpperCase() || "??";
+}
+function avatarColor(nombre) {
+  let h = 0;
+  for (let c of (nombre||"")) h = (h*31 + c.charCodeAt(0)) & 0xffff;
+  return AVATARES[h % AVATARES.length];
+}
+function nombreCorto(de) {
+  return (de || "").split("<")[0].trim() || de;
+}
+function fechaCorta(f) {
+  if (!f) return "";
+  const d = new Date(f);
+  const hoy = new Date();
+  if (d.toDateString() === hoy.toDateString())
+    return d.toLocaleTimeString("es-MX", {hour:"2-digit",minute:"2-digit"});
+  return d.toLocaleDateString("es-MX", {day:"2-digit",month:"short"});
+}
+
+function badgePrioridad(p) {
+  const m = {alta:["b-red","Urgente"],media:["b-amber","Media"],baja:["b-green","Baja"]};
+  const [cls,txt] = m[p]||["b-gray",p];
+  return `<span class="badge ${cls}">${txt}</span>`;
+}
+function badgeTipo(t) {
+  const m = {
+    prospecto:["b-blue","Prospecto"],cliente:["b-teal","Cliente"],
+    interno:["b-gray","Interno"],proveedor:["b-amber","Proveedor"],
+    spam:["b-red","Spam"],info:["b-gray","Info"],
+  };
+  const [cls,txt] = m[t]||["b-gray",t];
+  return `<span class="badge ${cls}">${txt}</span>`;
+}
+
+let filtroActual = "todos";
+
+function cambiarFiltro(filtro, el) {
+  filtroActual = filtro;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  el.classList.add("active");
+  cargarCorreos();
+}
+
+async function cargarStats() {
+  const r = await fetch("/api/stats");
+  const s = await r.json();
+  document.getElementById("mTotal").textContent = s.total;
+  document.getElementById("mUrgentes").textContent = s.urgentes;
+  document.getElementById("mAccion").textContent = s.con_accion;
+  document.getElementById("mProspectos").textContent = s.prospectos;
+  document.getElementById("accionBadge").textContent = s.con_accion;
+  document.getElementById("prospBadge").textContent = s.prospectos + " activos";
+}
+
+async function cargarCorreos() {
+  document.getElementById("listaCorreos").innerHTML = '<div class="empty"><div class="spinner"></div></div>';
+  const r = await fetch(`/api/correos?filtro=${filtroActual}`);
+  const correos = await r.json();
+  document.getElementById("totalBadge").textContent = `${correos.length} correos`;
+
+  if (!correos.length) {
+    document.getElementById("listaCorreos").innerHTML = '<div class="empty">No hay correos en esta categoría</div>';
+    return;
+  }
+
+  const html = correos.map(c => {
+    const nombre = nombreCorto(c.de);
+    const ini = iniciales(nombre);
+    const avCol = avatarColor(nombre);
+    const accionHtml = c.accion_texto
+      ? `<div class="accion-txt">→ ${c.accion_texto}</div>` : "";
+    const empresaHtml = c.empresa
+      ? `<span class="badge b-blue">${c.empresa}</span>` : "";
+    return `
+    <div class="email-item">
+      <div class="email-top">
+        <div class="email-from">
+          <div class="avatar" style="${avCol}">${ini}</div>
+          <div>
+            <div class="name">${nombre}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+          ${badgePrioridad(c.prioridad)}
+          <span class="time">${fechaCorta(c.fecha)}</span>
+        </div>
+      </div>
+      <div class="subject">${c.asunto}</div>
+      <div class="summary">${c.resumen}</div>
+      ${accionHtml}
+      <div class="email-footer">
+        ${badgeTipo(c.tipo)}
+        ${empresaHtml}
+      </div>
+    </div>`;
+  }).join("");
+  document.getElementById("listaCorreos").innerHTML = html;
+}
+
+async function cargarAcciones() {
+  const r = await fetch("/api/correos?filtro=accion");
+  const correos = await r.json();
+  const acciones = correos.filter(c => c.accion_texto);
+  if (!acciones.length) {
+    document.getElementById("listaAcciones").innerHTML = '<div class="empty">Sin acciones pendientes 🎉</div>';
+    return;
+  }
+  const html = acciones.map(c => {
+    const color = c.prioridad === "alta" ? "#E24B4A" : "#EF9F27";
+    const nombre = nombreCorto(c.de);
+    return `
+    <div class="action-item">
+      <div class="dot" style="background:${color};"></div>
+      <div>
+        <div class="action-text">${c.accion_texto}</div>
+        <div class="action-meta">${nombre} · ${fechaCorta(c.fecha)}</div>
+      </div>
+    </div>`;
+  }).join("");
+  document.getElementById("listaAcciones").innerHTML = html;
+}
+
+async function cargarProspectos() {
+  const r = await fetch("/api/prospectos");
+  const prospectos = await r.json();
+  if (!prospectos.length) {
+    document.getElementById("listaProspectos").innerHTML = '<div class="empty">No hay prospectos registrados aún</div>';
+    return;
+  }
+  const html = prospectos.map(p => {
+    const dias = p.dias_sin_respuesta || 0;
+    let [badgeCls, badgeTxt, barColor, barPct] =
+      dias >= 7  ? ["b-red",   `En riesgo · ${dias}d`,  "#E24B4A", 90] :
+      dias >= 3  ? ["b-amber", `Seguimiento · ${dias}d`,"#EF9F27", 60] :
+                   ["b-green", "Activo",                 "#52c41a", 20];
+    return `
+    <div class="prospecto-item">
+      <div class="prosp-top">
+        <div class="prosp-name">${p.nombre}</div>
+        <span class="badge ${badgeCls}">${badgeTxt}</span>
+      </div>
+      <div class="prosp-empresa">${p.empresa || "Sin empresa"}</div>
+      ${p.monto_estimado ? `<span style="font-size:12px;color:#185FA5;font-weight:500;">${p.monto_estimado}</span>` : ""}
+      <div style="font-size:11px;color:#bbb;margin-top:3px;">Último contacto: ${(p.ultimo_contacto||"").slice(0,10)}</div>
+      <div class="prosp-bar"><div class="prosp-fill" style="width:${barPct}%;background:${barColor};"></div></div>
+    </div>`;
+  }).join("");
+  document.getElementById("listaProspectos").innerHTML = html;
+}
+
+async function cargarSyncStatus() {
+  const r = await fetch("/api/sync/status");
+  const s = await r.json();
+  const info = document.getElementById("syncInfo");
+  const dot  = document.getElementById("statusDot");
+  if (s.corriendo) {
+    info.textContent = "Sincronizando...";
+    dot.style.background = "#faad14";
+    setTimeout(cargarSyncStatus, 3000);
+  } else {
+    info.textContent = s.ultimo ? `Actualizado: ${s.ultimo}` : "Sin sincronizar";
+    dot.style.background = "#52c41a";
+    if (s.nuevos > 0) {
+      mostrarToast(`✅ ${s.nuevos} correos nuevos procesados`);
+      await Promise.all([cargarStats(), cargarCorreos(), cargarAcciones(), cargarProspectos()]);
+    }
+  }
+}
+
+function mostrarToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 3500);
+}
+
+async function sincronizar() {
+  const btn = document.getElementById("syncBtn");
+  btn.disabled = true;
+  btn.textContent = "↻ Sincronizando...";
+  await fetch("/api/sync", { method: "POST" });
+  setTimeout(async () => {
+    await cargarSyncStatus();
+    btn.disabled = false;
+    btn.textContent = "↻ Actualizar";
+  }, 2000);
+  // Poll hasta que termine
+  const poll = setInterval(async () => {
+    const r = await fetch("/api/sync/status");
+    const s = await r.json();
+    if (!s.corriendo) {
+      clearInterval(poll);
+      await Promise.all([cargarStats(), cargarCorreos(), cargarAcciones(), cargarProspectos()]);
+      await cargarSyncStatus();
+      btn.disabled = false;
+      btn.textContent = "↻ Actualizar";
+    }
+  }, 3000);
+}
+
+// Iniciar
+async function init() {
+  await Promise.all([cargarStats(), cargarCorreos(), cargarAcciones(), cargarProspectos()]);
+  await cargarSyncStatus();
+}
+init();
+</script>
+</body>
+</html>
